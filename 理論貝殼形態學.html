@@ -1,0 +1,2072 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>大自然的數學密碼：理論貝殼形態學 3D 互動模型 (G_2.1)</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Google Fonts: Noto Sans TC & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
+
+    <!-- Three.js r128 & OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <style>
+        :root {
+            --bg-deep: #060b16;
+            --panel-bg: rgba(11, 19, 36, 0.82);
+            --panel-border: rgba(148, 163, 184, 0.18);
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: radial-gradient(circle at 52% 44%, #132340 0%, #081020 62%, #040710 100%);
+            color: #f1f5f9;
+            font-family: 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+            user-select: none;
+        }
+
+        .font-mono-num {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Glassmorphism Panels */
+        .glass-panel {
+            background: var(--panel-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--panel-border);
+            box-shadow: 0 12px 38px rgba(0, 0, 0, 0.5);
+        }
+
+        /* Custom Range Sliders */
+        input[type="range"].sci-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 6px;
+            border-radius: 999px;
+            background: rgba(148, 163, 184, 0.22);
+            outline: none;
+            cursor: pointer;
+            transition: background 0.2s, opacity 0.2s;
+        }
+
+        input[type="range"].sci-slider:disabled {
+            opacity: 0.42;
+            cursor: not-allowed;
+        }
+
+        input[type="range"].sci-slider:hover:not(:disabled) {
+            background: rgba(148, 163, 184, 0.36);
+        }
+
+        input[type="range"].sci-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 17px;
+            height: 17px;
+            border-radius: 50%;
+            background: #38bdf8;
+            border: 2px solid #e0f2fe;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.65);
+            cursor: pointer;
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        input[type="range"].sci-slider:disabled::-webkit-slider-thumb {
+            background: #64748b;
+            border-color: #cbd5e1;
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+
+        input[type="range"].sci-slider:not(:disabled)::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+            box-shadow: 0 0 15px rgba(56, 189, 248, 0.9);
+        }
+
+        input[type="range"].sci-slider.emerald-thumb:not(:disabled)::-webkit-slider-thumb {
+            background: #10b981;
+            border-color: #d1fae5;
+            box-shadow: 0 0 10px rgba(16, 185, 129, 0.65);
+        }
+
+        input[type="range"].sci-slider.amber-thumb:not(:disabled)::-webkit-slider-thumb {
+            background: #f59e0b;
+            border-color: #fef3c7;
+            box-shadow: 0 0 10px rgba(245, 158, 11, 0.65);
+        }
+
+        input[type="range"].sci-slider.violet-thumb:not(:disabled)::-webkit-slider-thumb {
+            background: #a78bfa;
+            border-color: #ede9fe;
+            box-shadow: 0 0 10px rgba(167, 139, 250, 0.65);
+        }
+
+        input[type="range"].sci-slider.rose-thumb:not(:disabled)::-webkit-slider-thumb {
+            background: #f43f5e;
+            border-color: #ffe4e6;
+            box-shadow: 0 0 10px rgba(244, 63, 94, 0.65);
+        }
+
+        /* Custom Scrollbar */
+        .custom-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.25);
+            border-radius: 999px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb:hover {
+            background: rgba(148, 163, 184, 0.45);
+        }
+
+        /* Main Canvas */
+        #main-canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            cursor: grab;
+        }
+        #main-canvas-container:active {
+            cursor: grabbing;
+        }
+
+        /* Cube Mini Canvas */
+        #cube-canvas-container {
+            width: 100%;
+            height: 100%;
+            cursor: grab;
+            position: relative;
+        }
+        #cube-canvas-container:active {
+            cursor: grabbing;
+        }
+
+        @keyframes softPulse {
+            0%, 100% { opacity: 0.7; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.15); }
+        }
+        .pulse-dot {
+            animation: softPulse 1.8s infinite ease-in-out;
+        }
+
+        .preset-btn.active {
+            background: rgba(56, 189, 248, 0.22);
+            border-color: rgba(56, 189, 248, 0.78);
+            color: #e0f2fe;
+            box-shadow: 0 0 14px rgba(56, 189, 248, 0.25);
+        }
+
+        .toggle-pill.active {
+            background: rgba(56, 189, 248, 0.22);
+            border-color: rgba(56, 189, 248, 0.68);
+            color: #bae6fd;
+        }
+
+        .mode-tab.active {
+            background: rgba(56, 189, 248, 0.24);
+            border-color: rgba(56, 189, 248, 0.78);
+            color: #e0f2fe;
+        }
+
+        .speed-btn.active {
+            background: rgba(244, 63, 94, 0.26);
+            border-color: rgba(244, 63, 94, 0.72);
+            color: #ffe4e6;
+        }
+
+        .lock-var-btn.active {
+            background: rgba(16, 185, 129, 0.25);
+            border-color: rgba(16, 185, 129, 0.75);
+            color: #a7f3d0;
+        }
+
+        /* Collapsible Left Panel State */
+        #control-panel.panel-hidden {
+            transform: translateX(-115%) !important;
+        }
+
+        /* Expanded Morphospace Cube */
+        #cube-wrapper.expanded {
+            position: fixed !important;
+            right: 50% !important;
+            bottom: 50% !important;
+            transform: translate(50%, 50%) !important;
+            width: min(92vw, 560px) !important;
+            z-index: 45 !important;
+        }
+        #cube-wrapper.expanded #cube-stage {
+            height: min(55vh, 420px) !important;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Fullscreen 3D Viewport -->
+    <div id="main-canvas-container" aria-label="3D 理論貝殼形態學模型畫布"></div>
+
+    <!-- Top Floating Header HUD -->
+    <header class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+        <!-- Title Badge -->
+        <div class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-3 pointer-events-auto">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-400/30 to-emerald-400/25 border border-sky-300/30 flex items-center justify-center text-lg shadow-inner">
+                🐚
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <h1 class="text-sm sm:text-base font-bold tracking-wide text-slate-100 leading-tight">
+                        大自然的數學密碼
+                    </h1>
+                    <span class="font-mono-num text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-sky-500/25 text-sky-300 border border-sky-400/45">G_2.1</span>
+                </div>
+                <p class="text-[11px] sm:text-xs text-slate-400 leading-tight mt-0.5">
+                    理論貝殼形態學 3D 互動模型｜Raup (1966)
+                </p>
+            </div>
+        </div>
+
+        <!-- Top Right Action Buttons -->
+        <div class="flex items-center gap-2 pointer-events-auto">
+            <!-- Continuous Morph Demo -->
+            <button id="btn-tour" class="glass-panel hover:bg-sky-500/25 active:scale-95 transition-all rounded-xl px-3 py-2 text-xs sm:text-sm font-medium text-sky-200 border border-sky-400/35 flex items-center gap-1.5">
+                <span id="tour-icon">▶</span>
+                <span id="tour-label">連續變形演示</span>
+            </button>
+
+            <!-- Science Story Modal -->
+            <button id="btn-story" class="glass-panel hover:bg-amber-500/20 active:scale-95 transition-all rounded-xl px-3 py-2 text-xs sm:text-sm font-medium text-amber-200 border border-amber-400/35 flex items-center gap-1.5">
+                <span>📖</span>
+                <span class="hidden sm:inline">科學原理與古爾德之謎</span>
+                <span class="sm:hidden">原理</span>
+            </button>
+
+            <!-- Panel Collapse/Expand Toggle (Works on both Desktop & Mobile) -->
+            <button id="btn-toggle-controls" class="glass-panel hover:bg-slate-700/60 active:scale-95 transition-all rounded-xl px-3 py-2 text-xs sm:text-sm font-medium text-slate-200 border border-slate-500/35 flex items-center gap-1.5" title="展開或收合左側控制台">
+                <span>🎛️</span>
+                <span id="toggle-controls-label" class="hidden sm:inline">收合面板</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Live Narrative Banner (visible during Continuous Morph Demo) -->
+    <div id="tour-banner" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-20 w-[92%] max-w-xl glass-panel rounded-2xl px-4 py-3 border border-sky-400/45 text-center transition-all">
+        <div class="flex items-center justify-center gap-2 text-xs font-semibold text-sky-300 tracking-wider uppercase mb-1">
+            <span class="w-2 h-2 rounded-full bg-sky-400 pulse-dot"></span>
+            <span id="tour-step-tag">演示中</span>
+        </div>
+        <p id="tour-narration" class="text-xs sm:text-sm text-slate-100 leading-relaxed font-medium"></p>
+    </div>
+
+    <!-- Floating Anchor Tag for Horn Mode (indicates stationary skull socket) -->
+    <div id="horn-anchor-banner" class="hidden fixed top-[74px] right-3 z-10 pointer-events-none glass-panel rounded-xl px-3 py-1.5 border border-rose-400/40 text-[11px] text-rose-200 flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-rose-400 pulse-dot"></span>
+        <span>角狀生長：紅色雙環為<strong>固定基座（頭骨開口）</strong>，尖端由此推出</span>
+    </div>
+
+    <!-- Left Floating Control Panel -->
+    <aside id="control-panel" class="fixed top-[72px] left-3 bottom-3 z-20 w-[calc(100vw-24px)] max-w-[356px] glass-panel rounded-2xl flex flex-col overflow-hidden transition-transform duration-300">
+        <!-- Mobile Drawer Header -->
+        <div class="lg:hidden flex items-center justify-between px-4 py-2.5 border-b border-slate-700/60">
+            <span class="text-xs font-semibold text-slate-300 tracking-wider">G_2.1 參數與幾何檢核控制台</span>
+            <button id="btn-close-controls" class="text-slate-400 hover:text-white p-1 text-sm">✕</button>
+        </div>
+
+        <div class="p-3.5 overflow-y-auto custom-scroll space-y-4 flex-1">
+
+            <!-- Section 1: Geometric Contact Ratio (Kappa) Status Card -->
+            <section id="kappa-card" class="rounded-xl p-3 border transition-colors bg-amber-500/12 border-amber-400/40 space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-bold tracking-wider uppercase text-slate-300">相鄰圈接觸比檢核 (κ)</span>
+                    <span id="kappa-val" class="font-mono-num text-xs font-bold px-2 py-0.5 rounded-md bg-slate-900/80 text-amber-200 border border-slate-700">κ = 0.92</span>
+                </div>
+                <div id="kappa-status-title" class="text-xs font-bold text-amber-200">
+                    🟡 緊密重疊（包捲型，如鸚鵡螺／海螺）
+                </div>
+                <p id="kappa-status-desc" class="text-[11px] text-slate-300 leading-snug">
+                    相鄰兩圈適度包捲，借用內圈外壁作新內壁，節省碳酸鈣且抗壓強度高。
+                </p>
+            </section>
+
+            <!-- Section 2: Perfect Tangency Mode (Kappa = 1) -->
+            <section class="rounded-xl p-3 bg-slate-900/55 border border-slate-700/70 space-y-2">
+                <div class="flex items-center justify-between">
+                    <label for="toggle-perfect-contact" class="flex items-center gap-2 cursor-pointer">
+                        <span class="text-xs font-bold text-emerald-300">🧲 完美接合模式 (κ = 1)</span>
+                    </label>
+                    <button id="toggle-perfect-contact" role="switch" aria-checked="false" class="relative w-10 h-5 rounded-full bg-slate-700 transition-colors focus:outline-none">
+                        <span id="perfect-knob" class="block w-4 h-4 rounded-full bg-white shadow transform translate-x-0.5 transition-transform"></span>
+                    </button>
+                </div>
+                <p class="text-[10.5px] text-slate-400 leading-snug">
+                    開啟後自動鎖定一個變數，拖曳另兩個滑桿即可讓外圈與內圈精準相切。
+                </p>
+                <div id="lock-selector-row" class="hidden pt-1 space-y-1.5">
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-[10.5px] text-slate-400 shrink-0">鎖定計算：</span>
+                        <button data-lock="D" class="lock-var-btn active flex-1 py-1 rounded-lg text-[11px] font-semibold bg-slate-800/80 border border-slate-700 text-slate-300 transition-all">🔒 D</button>
+                        <button data-lock="T" class="lock-var-btn flex-1 py-1 rounded-lg text-[11px] font-semibold bg-slate-800/80 border border-slate-700 text-slate-300 transition-all">🔒 T</button>
+                        <button data-lock="W" class="lock-var-btn flex-1 py-1 rounded-lg text-[11px] font-semibold bg-slate-800/80 border border-slate-700 text-slate-300 transition-all">🔒 W</button>
+                    </div>
+                    <div id="lock-clamp-notice" class="hidden text-[10.5px] text-amber-300 bg-amber-500/15 border border-amber-400/30 rounded-lg px-2 py-1"></div>
+                </div>
+            </section>
+
+            <!-- Section 3: Four Parameters (W, D, T, N) -->
+            <section class="space-y-3">
+                <!-- W Slider -->
+                <div class="space-y-1">
+                    <div class="flex items-baseline justify-between">
+                        <label for="slider-w" class="text-xs font-semibold text-sky-300 flex items-center gap-1">
+                            <span id="lock-icon-W" class="hidden text-emerald-400">🔒</span>
+                            <span>W｜每圈擴張率</span>
+                            <span class="text-[10px] font-normal text-slate-400">1.05–1,000,000</span>
+                        </label>
+                        <span id="val-w" class="font-mono-num text-xs font-bold text-white bg-slate-800/85 px-2 py-0.5 rounded-md border border-slate-700/80">1.65</span>
+                    </div>
+                    <input id="slider-w" type="range" min="0" max="1" step="0.0004" value="0.03" class="sci-slider">
+                </div>
+
+                <!-- D Slider -->
+                <div class="space-y-1">
+                    <div class="flex items-baseline justify-between">
+                        <label for="slider-d" class="text-xs font-semibold text-emerald-300 flex items-center gap-1">
+                            <span id="lock-icon-D" class="hidden text-emerald-400">🔒</span>
+                            <span>D｜距中心軸距離</span>
+                            <span class="text-[10px] font-normal text-slate-400">0.01–0.95</span>
+                        </label>
+                        <span id="val-d" class="font-mono-num text-xs font-bold text-white bg-slate-800/85 px-2 py-0.5 rounded-md border border-slate-700/80">0.15</span>
+                    </div>
+                    <input id="slider-d" type="range" min="0.01" max="0.95" step="0.005" value="0.15" class="sci-slider emerald-thumb">
+                </div>
+
+                <!-- T Slider -->
+                <div class="space-y-1">
+                    <div class="flex items-baseline justify-between">
+                        <label for="slider-t" class="text-xs font-semibold text-amber-300 flex items-center gap-1">
+                            <span id="lock-icon-T" class="hidden text-emerald-400">🔒</span>
+                            <span>T｜每圈下降量</span>
+                            <span class="text-[10px] font-normal text-slate-400">0.0–6.0</span>
+                        </label>
+                        <span id="val-t" class="font-mono-num text-xs font-bold text-white bg-slate-800/85 px-2 py-0.5 rounded-md border border-slate-700/80">2.60</span>
+                    </div>
+                    <input id="slider-t" type="range" min="0" max="6.0" step="0.01" value="2.60" class="sci-slider amber-thumb">
+                </div>
+
+                <!-- N Slider (Turns) -->
+                <div class="space-y-1">
+                    <div class="flex items-baseline justify-between">
+                        <label for="slider-n" class="text-xs font-semibold text-violet-300">
+                            N｜生長圈數 <span class="text-[10px] font-normal text-slate-400">0.15–7.0 圈</span>
+                        </label>
+                        <span id="val-n" class="font-mono-num text-xs font-bold text-white bg-slate-800/85 px-2 py-0.5 rounded-md border border-slate-700/80">5.50 圈</span>
+                    </div>
+                    <input id="slider-n" type="range" min="0.15" max="7.0" step="0.01" value="5.50" class="sci-slider violet-thumb">
+                </div>
+            </section>
+
+            <hr class="border-slate-700/60">
+
+            <!-- Section 4: Calibrated Biological Presets -->
+            <section class="space-y-2">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300">校正生物預設（平滑變形）</h2>
+                    <span class="text-[10px] text-slate-400">自動切換生長模式</span>
+                </div>
+                <div class="grid grid-cols-2 gap-1.5" id="preset-grid">
+                    <button data-preset="snail" class="preset-btn active text-left px-2.5 py-2 rounded-xl bg-slate-800/55 hover:bg-slate-700/65 border border-slate-700/80 transition-all text-xs">
+                        <div class="font-semibold text-slate-100">🐚 海螺（寶塔螺）</div>
+                        <div class="text-[10px] text-slate-400 mt-0.5">W 1.65・5.5 圈・管狀</div>
+                    </button>
+                    <button data-preset="nautilus" class="preset-btn text-left px-2.5 py-2 rounded-xl bg-slate-800/55 hover:bg-slate-700/65 border border-slate-700/80 transition-all text-xs">
+                        <div class="font-semibold text-slate-100">🌀 鸚鵡螺</div>
+                        <div class="text-[10px] text-slate-400 mt-0.5">W 3.0・3.2 圈・管狀</div>
+                    </button>
+                    <button data-preset="clam" class="preset-btn text-left px-2.5 py-2 rounded-xl bg-slate-800/55 hover:bg-slate-700/65 border border-slate-700/80 transition-all text-xs">
+                        <div class="font-semibold text-slate-100">🦪 蛤蜊</div>
+                        <div class="text-[10px] text-slate-400 mt-0.5">W 100萬・0.26 圈・管狀</div>
+                    </button>
+                    <button data-preset="ram" class="preset-btn text-left px-2.5 py-2 rounded-xl bg-slate-800/55 hover:bg-slate-700/65 border border-slate-700/80 transition-all text-xs">
+                        <div class="font-semibold text-slate-100">🐏 公羊角</div>
+                        <div class="text-[10px] text-slate-400 mt-0.5">W 2.6・1.15 圈・角狀</div>
+                    </button>
+                    <button data-preset="tusk" class="preset-btn text-left px-2.5 py-2 rounded-xl bg-slate-800/55 hover:bg-slate-700/65 border border-slate-700/80 transition-all text-xs">
+                        <div class="font-semibold text-slate-100">🐘 象牙</div>
+                        <div class="text-[10px] text-slate-400 mt-0.5">W 150・0.36 圈・角狀</div>
+                    </button>
+                    <button data-preset="invalid" class="preset-btn text-left px-2.5 py-2 rounded-xl bg-slate-800/55 hover:bg-slate-700/65 border border-rose-500/40 transition-all text-xs">
+                        <div class="font-semibold text-rose-200">🚫 異形自交</div>
+                        <div class="text-[10px] text-rose-300/80 mt-0.5">自然界不存在示範</div>
+                    </button>
+                </div>
+            </section>
+
+            <hr class="border-slate-700/60">
+
+            <!-- Section 5: Dual-Mode Growth Simulation -->
+            <section class="space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300">雙模式生長模擬</h2>
+                    <div class="flex items-center gap-1">
+                        <button data-speed="0.5" class="speed-btn px-1.5 py-0.5 rounded-md text-[10px] font-mono-num bg-slate-800/80 border border-slate-700 text-slate-300">0.5x</button>
+                        <button data-speed="1" class="speed-btn active px-1.5 py-0.5 rounded-md text-[10px] font-mono-num bg-slate-800/80 border border-slate-700 text-slate-300">1x</button>
+                        <button data-speed="2" class="speed-btn px-1.5 py-0.5 rounded-md text-[10px] font-mono-num bg-slate-800/80 border border-slate-700 text-slate-300">2x</button>
+                    </div>
+                </div>
+
+                <!-- Mode Tabs -->
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button id="btn-mode-tubular" class="mode-tab active px-2 py-1.5 rounded-xl bg-slate-800/60 border border-slate-700 text-[11px] font-semibold text-slate-300 transition-all">
+                        🐚 管狀生長（貝殼）<br><span class="text-[9.5px] font-normal opacity-80">尖端固定・開口外長</span>
+                    </button>
+                    <button id="btn-mode-horn" class="mode-tab px-2 py-1.5 rounded-xl bg-slate-800/60 border border-slate-700 text-[11px] font-semibold text-slate-300 transition-all">
+                        🐏 角狀生長（角／牙）<br><span class="text-[9.5px] font-normal opacity-80">開口固定・尖端推出</span>
+                    </button>
+                </div>
+
+                <!-- Play & Scrub Slider -->
+                <div class="flex items-center gap-2.5">
+                    <button id="btn-play-growth" class="w-9 h-9 shrink-0 rounded-xl bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/45 text-rose-200 flex items-center justify-center text-sm transition-all active:scale-95" title="播放或暫停生長動畫">
+                        ▶
+                    </button>
+                    <div class="flex-1 space-y-0.5">
+                        <div class="flex items-center justify-between text-[10.5px]">
+                            <span class="text-slate-400">生長進度 (p)</span>
+                            <span id="val-growth" class="font-mono-num font-bold text-rose-300">100%</span>
+                        </div>
+                        <input id="slider-growth" type="range" min="3" max="100" step="0.5" value="100" class="sci-slider rose-thumb">
+                    </div>
+                </div>
+
+                <p id="growth-mode-hint" class="text-[10.5px] text-slate-400 leading-snug">
+                    貝殼模式：最小尖端固定於空間中不動，新物質只從發光開口處（MOUTH）往外旋轉延伸。
+                </p>
+
+                <!-- Visual Inspection Toggles -->
+                <div class="grid grid-cols-2 gap-1.5 pt-1">
+                    <button id="toggle-xray" class="toggle-pill px-2.5 py-1.5 rounded-lg bg-slate-800/50 border border-slate-700 text-[11px] font-medium text-slate-300 transition-all">
+                        🩻 X 光透視模式
+                    </button>
+                    <button id="toggle-mouth" class="toggle-pill active px-2.5 py-1.5 rounded-lg bg-slate-800/50 border border-slate-700 text-[11px] font-medium text-slate-300 transition-all">
+                        ✨ 開口／基座環
+                    </button>
+                    <button id="toggle-axis" class="toggle-pill px-2.5 py-1.5 rounded-lg bg-slate-800/50 border border-slate-700 text-[11px] font-medium text-slate-300 transition-all">
+                        📏 顯示中心軸
+                    </button>
+                    <button id="toggle-autorotate" class="toggle-pill active px-2.5 py-1.5 rounded-lg bg-slate-800/50 border border-slate-700 text-[11px] font-medium text-slate-300 transition-all">
+                        🔄 自動旋轉
+                    </button>
+                </div>
+            </section>
+        </div>
+    </aside>
+
+    <!-- Bottom-Right Interactive 3D Raup Morphospace Cube -->
+    <section id="cube-wrapper" class="fixed bottom-3 right-3 z-20 w-[245px] sm:w-[275px] glass-panel rounded-2xl overflow-hidden transition-all duration-300">
+        <!-- Cube Header -->
+        <div class="px-3 py-2 border-b border-slate-700/60 flex items-center justify-between bg-slate-900/45">
+            <div>
+                <div class="text-xs font-bold text-slate-100 flex items-center gap-1.5">
+                    <span>🧊</span>
+                    <span>Raup 形態空間立方體</span>
+                </div>
+                <div class="text-[10px] text-slate-400 font-mono-num">1 POINT = 1 SHELL (log W · D · T)</div>
+            </div>
+            <div class="flex items-center gap-1">
+                <button id="btn-expand-cube" class="p-1.5 rounded-lg hover:bg-slate-700/60 text-slate-300 text-xs transition-colors" title="放大或縮小立方體">
+                    ⤢
+                </button>
+                <button id="btn-collapse-cube" class="p-1.5 rounded-lg hover:bg-slate-700/60 text-slate-300 text-xs transition-colors" title="收合或展開">
+                    ▾
+                </button>
+            </div>
+        </div>
+
+        <!-- Collapsible Body -->
+        <div id="cube-body">
+            <div id="cube-stage" class="relative w-full h-[180px] sm:h-[200px] bg-slate-950/45 transition-all">
+                <div id="cube-canvas-container"></div>
+
+                <!-- Axis Legend -->
+                <div class="absolute top-2 left-2 pointer-events-none flex flex-col gap-0.5 text-[10px] font-mono-num bg-slate-900/70 px-2 py-1 rounded-lg border border-slate-700/50">
+                    <span class="text-sky-300">X: log(W) 擴張率</span>
+                    <span class="text-emerald-300">Y: D 距軸心</span>
+                    <span class="text-amber-300">Z: T 下降量</span>
+                </div>
+
+                <!-- Clade Legend -->
+                <div class="absolute bottom-2 left-2 right-2 pointer-events-none flex flex-wrap gap-x-2.5 gap-y-0.5 text-[10px] bg-slate-900/70 px-2 py-1 rounded-lg border border-slate-700/50">
+                    <span class="flex items-center gap-1 text-amber-200"><i class="w-2 h-2 rounded-full bg-amber-400 inline-block"></i>腹足綱</span>
+                    <span class="flex items-center gap-1 text-sky-200"><i class="w-2 h-2 rounded-full bg-sky-400 inline-block"></i>頭足綱</span>
+                    <span class="flex items-center gap-1 text-emerald-200"><i class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></i>雙殼綱</span>
+                    <span class="flex items-center gap-1 text-white"><i class="w-2 h-2 rounded-full bg-white inline-block shadow-[0_0_6px_#fff]"></i>目前點</span>
+                </div>
+            </div>
+
+            <!-- Live Region Status -->
+            <div class="p-3 bg-slate-900/60 border-t border-slate-700/60 space-y-1">
+                <span id="region-badge" class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-200 border border-amber-400/40">
+                    <span id="region-dot" class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+                    <span id="region-title">自然界常見區｜腹足綱</span>
+                </span>
+                <p id="region-desc" class="text-[11px] text-slate-300 leading-snug">
+                    聚集了海螺與寶塔螺，緊密包捲兼具抗壓強度與低耗鈣優勢。
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <!-- Backdrop for Modals / Expanded Cube -->
+    <div id="modal-backdrop" class="hidden fixed inset-0 z-40 bg-slate-950/70 backdrop-blur-sm transition-opacity"></div>
+
+    <!-- Science Story Modal ("科學原理與古爾德之謎") -->
+    <div id="story-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 pointer-events-none">
+        <div class="glass-panel pointer-events-auto w-full max-w-2xl max-h-[88vh] rounded-3xl overflow-hidden flex flex-col border border-slate-600/45 shadow-2xl">
+            <!-- Modal Header -->
+            <div class="px-6 py-4 border-b border-slate-700/70 flex items-center justify-between bg-slate-900/65">
+                <div>
+                    <span class="text-[11px] font-semibold text-sky-400 tracking-wider uppercase">Theoretical Morphology · G_2.1 Notes</span>
+                    <h2 class="text-lg sm:text-xl font-bold text-white mt-0.5">大自然的數學密碼與「古爾德之謎」</h2>
+                </div>
+                <button id="btn-close-story" class="w-9 h-9 rounded-full bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center transition-colors">
+                    ✕
+                </button>
+            </div>
+
+            <!-- Modal Body -->
+            <div class="p-6 overflow-y-auto custom-scroll space-y-5 text-sm text-slate-200 leading-relaxed">
+                <div class="p-4 rounded-2xl bg-sky-500/10 border border-sky-400/25">
+                    <p class="text-sky-100 font-medium">
+                        核心論點：<strong class="text-white">世界上千差萬別的貝殼、公羊角與象牙，在幾何上都源自同一條對數螺旋生長規則，只要調整 W、D、T 三個數字與生長圈數 N。</strong>
+                    </p>
+                </div>
+
+                <!-- 1. W, D, T, N -->
+                <div class="space-y-1.5">
+                    <h3 class="text-base font-bold text-sky-300 flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-lg bg-sky-500/20 text-sky-300 text-xs flex items-center justify-center font-mono-num">1</span>
+                        Raup (1966) 四個幾何參數：W、D、T 與 N
+                    </h3>
+                    <ul class="space-y-1.5 text-slate-300 text-xs list-disc pl-5">
+                        <li><strong class="text-sky-200">W（每圈擴張率，1.05–1,000,000）</strong>：管子每繞一圈變寬幾倍。數值極大時還沒繞完一圈就展開成「蛤蜊」；在象牙中取 W = 150 搭配較短圈數，便能自然收斂出優雅的長錐曲線。</li>
+                        <li><strong class="text-emerald-200">D（距中心軸距離，0.01–0.95）</strong>：旋轉時管子離中心軸多遠。D 越小每圈越緊密貼合中心；D 越大則圈與圈拉開成為中空螺旋（如公羊角與象牙）。</li>
+                        <li><strong class="text-amber-200">T（每圈下降量，0.0–6.0）</strong>：每一圈沿中心軸移動多少。T = 0 時在平面盤旋（鸚鵡螺）；T 越大越拉長成高聳寶塔（海螺）。</li>
+                        <li><strong class="text-violet-200">N（生長圈數，0.15–7.0 圈）</strong>：決定生物一生繞行了多少圈，讓蛤蜊（0.26 圈）、象牙（0.36 圈）與海螺（5.5 圈）都能還原真實比例。</li>
+                    </ul>
+                </div>
+
+                <!-- 2. Tubular vs Horn Growth -->
+                <div class="space-y-1.5">
+                    <h3 class="text-base font-bold text-rose-300 flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-lg bg-rose-500/20 text-rose-300 text-xs flex items-center justify-center font-mono-num">2</span>
+                        同一條幾何曲線，兩種截然不同的生物生長方式
+                    </h3>
+                    <div class="grid sm:grid-cols-2 gap-3 pt-1">
+                        <div class="p-3.5 rounded-xl bg-slate-800/70 border border-slate-700/80">
+                            <div class="text-xs font-bold text-sky-300 mb-1">🐚 管狀生長（貝殼模式）</div>
+                            <p class="text-xs text-slate-300 leading-relaxed">
+                                貝類的起點（胎殼尖端）一旦形成便永遠凍結在原地，動物只從最前端的<strong>開口（MOUTH）</strong>不斷分泌礦物質往前延伸與加寬。
+                            </p>
+                        </div>
+                        <div class="p-3.5 rounded-xl bg-slate-800/70 border border-slate-700/80">
+                            <div class="text-xs font-bold text-rose-300 mb-1">🐏 角狀生長（角／牙模式）</div>
+                            <p class="text-xs text-slate-300 leading-relaxed">
+                                羊角與象牙的<strong>根部開口固定在頭骨基座上</strong>！早年長出的細尖端最先探出頭骨，隨著根部不斷增生，整根角一邊變粗、一邊把尖端往前推出並捲曲。
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. Contact Ratio Kappa -->
+                <div class="space-y-1.5">
+                    <h3 class="text-base font-bold text-emerald-300 flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs flex items-center justify-center font-mono-num">3</span>
+                        相鄰圈接觸比 κ 與「完美接合 (κ = 1)」
+                    </h3>
+                    <p class="text-slate-300 text-xs">
+                        當圈數 $N \ge 1$ 時，相鄰兩圈管心距與半徑和的比值 $\kappa = \frac{1+D}{1-D}\cdot\frac{W-1}{W+1}\cdot\sqrt{1+T^2}$ 決定了結構命運：
+                    </p>
+                    <ul class="space-y-1 text-slate-300 text-xs list-disc pl-5">
+                        <li><strong class="text-rose-300">κ &lt; 0.55</strong>：嚴重自交侵入，外圈吞噬內圈導致居住腔室塌縮，自然界中不存在。</li>
+                        <li><strong class="text-amber-300">0.55–0.95</strong>：緊密重疊（包捲型），海螺與鸚鵡螺借用內圈外壁充當新內壁，省料又堅固。</li>
+                        <li><strong class="text-emerald-300">0.95–1.08</strong>：完美接合相切，無縫隙也不浪費空間。</li>
+                        <li><strong class="text-sky-300">κ &gt; 1.08</strong>：開放分離螺旋，貝殼少見但公羊角常見。</li>
+                    </ul>
+                </div>
+
+                <!-- 4. Gould's Replaying Life's Tape -->
+                <div class="space-y-1.5">
+                    <h3 class="text-base font-bold text-amber-300 flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-lg bg-amber-500/20 text-amber-300 text-xs flex items-center justify-center font-mono-num">4</span>
+                        古爾德（Stephen Jay Gould）的「重播生命錄影帶」假說
+                    </h3>
+                    <p class="text-slate-300 text-xs leading-relaxed">
+                        當 David Raup 把真實存在的所有貝殼標記進右下角的 3D 形態空間立方體時，發現絕大多數空間竟然是空的。除了「幾何自交」與「力學過於脆弱」的區域外，仍有大片數學上合理、生理上可行的區域從未被生命佔領。哈佛古生物學家古爾德提出：演化充滿歷史偶然性，如果將地球生命的錄影帶倒帶重播一次，生命可能會走進完全不同的角落——那些缺失的貝殼，或許只是<strong>還沒輪到它們登場</strong>。
+                    </p>
+                </div>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="px-6 py-3.5 border-t border-slate-700/70 bg-slate-900/65 flex items-center justify-between">
+                <span class="text-xs text-slate-400">可切換「象牙」或「公羊角」並按下 ▶ 觀察角狀生長</span>
+                <button id="btn-close-story-bottom" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-xs transition-colors">
+                    返回 3D 實驗室
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Hint Pill (Desktop) -->
+    <div class="hidden md:flex fixed bottom-3 left-1/2 -translate-x-1/2 z-10 pointer-events-none items-center gap-3 px-3.5 py-1.5 rounded-full bg-slate-900/65 border border-slate-700/50 text-[11px] text-slate-400 backdrop-blur-md">
+        <span>🖱️ 左鍵拖曳旋轉</span>
+        <span class="text-slate-600">|</span>
+        <span>🔍 滾輪縮放檢視</span>
+        <span class="text-slate-600">|</span>
+        <span>🩻 支援 X 光透視檢視自交</span>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * Raup (1966) Theoretical Shell Morphology 3D Interactive Lab (G_2.1)
+         * ============================================================================
+         * Key Mathematical & Visual Architecture:
+         * 1. Exact Raup (1966) parameterization for theta in [-2*PI*N, 0]:
+         *      s(theta) = W^(theta / 2*PI)
+         *      R_c0 = (1 + D) / 2,   r_0 = (1 - D) / 2
+         *      R_c(theta) = R_c0 * s(theta)
+         *      x_c(theta) = R_c(theta) * cos(theta)
+         *      z_c(theta) = R_c(theta) * sin(theta)
+         *      y_c(theta) = T * R_c0 * (1 - s(theta))  [upright spire!]
+         * 2. Smooth C1 Natural Apex Tip Closure over u in [0, 0.10]:
+         *      taper = sqrt(sin((u / 0.10) * PI * 0.5))
+         *    Ensures organic pointed tips (especially Elephant Tusk W=150) with
+         *    zero bulbous domes, kinks, or hooks.
+         * 3. Dual Growth Modes with FROZEN full-adult bounding box normalization:
+         *    - Tubular Mode: Apex (theta_min) stays fixed; mouth (theta_cur) advances.
+         *    - Horn Mode: Rigid-body transform locks current opening C(theta_cur)
+         *      at exact adult opening pose C(0) via:
+         *        P1 = P - C(theta_cur)
+         *        P_rot = RotY(-theta_cur) * P1
+         *        P_final = P_rot + C(0)
+         *      so the tip emerges from the stationary skull socket ring at C(0)
+         *      and curls outward through space.
+         */
+
+        // -----------------------------
+        // 1. Constants & Core State
+        // -----------------------------
+        const W_MIN = 1.05;
+        const W_MAX = 1000000;
+        const LOG_W_MIN = Math.log(W_MIN);
+        const LOG_W_MAX = Math.log(W_MAX);
+
+        const D_MIN = 0.01;
+        const D_MAX = 0.95;
+        const T_MIN = 0.00;
+        const T_MAX = 6.00;
+        const N_MIN = 0.15;
+        const N_MAX = 7.00;
+
+        const state = {
+            W: 1.65,
+            D: 0.15,
+            T: 2.60,
+            N: 5.50,
+            growth: 1.0,            // 0.03 to 1.0
+            growthMode: 'tubular',  // 'tubular' | 'horn'
+            growthSpeed: 1.0,       // 0.5, 1.0, 2.0
+            isPlayingGrowth: false,
+            perfectContact: false,
+            lockedVar: 'D',         // 'D' | 'T' | 'W'
+            clampNotice: '',
+            xray: false,
+            showMouth: true,
+            showAxis: false,
+            autoRotate: true,
+            activePreset: 'snail',
+            panelOpen: true
+        };
+
+        // Cached FULL ADULT (p = 1.0) normalization transform so growth NEVER re-centers/re-scales!
+        let cachedFullKey = '';
+        let cachedFullTransform = {
+            centerX: 0,
+            centerY: 0,
+            centerZ: 0,
+            normScale: 1.0
+        };
+
+        let morphAnim = null;
+        let tourActive = false;
+        let tourStepIndex = 0;
+        let tourTimer = null;
+
+        // Calibrated Biological Presets (G_2.1)
+        const PRESETS = {
+            snail: {
+                name: '海螺（寶塔螺）',
+                W: 1.65, D: 0.15, T: 2.60, N: 5.50,
+                growthMode: 'tubular'
+            },
+            nautilus: {
+                name: '鸚鵡螺',
+                W: 3.00, D: 0.33, T: 0.00, N: 3.20,
+                growthMode: 'tubular'
+            },
+            clam: {
+                name: '蛤蜊',
+                W: 1000000, D: 0.02, T: 0.00, N: 0.26,
+                growthMode: 'tubular'
+            },
+            ram: {
+                name: '公羊角',
+                W: 2.60, D: 0.55, T: 1.00, N: 1.15,
+                growthMode: 'horn'
+            },
+            tusk: {
+                name: '象牙',
+                W: 150.0, D: 0.87, T: 0.25, N: 0.36,
+                growthMode: 'horn'
+            },
+            invalid: {
+                name: '異形自交',
+                W: 1.25, D: 0.05, T: 0.15, N: 4.00,
+                growthMode: 'tubular'
+            }
+        };
+
+        // Continuous Transformation Guided Tour Steps
+        const TOUR_STEPS = [
+            {
+                tag: '步驟 1 / 5｜海螺（寶塔螺）',
+                narration: '起點是直立的寶塔海螺（W = 1.65, D = 0.15, T = 2.60, N = 5.5 圈），各圈緊密包捲堆疊。',
+                target: PRESETS.snail,
+                presetKey: 'snail',
+                duration: 1100,
+                hold: 2500
+            },
+            {
+                tag: '步驟 2 / 5｜鸚鵡螺（T → 0）',
+                narration: '將每圈下降量 T 調至 0、擴張率 W 設為 3.0，海螺展平為完美接合（κ ≈ 0.99）的「鸚鵡螺」！',
+                target: PRESETS.nautilus,
+                presetKey: 'nautilus',
+                duration: 1800,
+                hold: 2700
+            },
+            {
+                tag: '步驟 3 / 5｜蛤蜊（W → 1,000,000）',
+                narration: '將擴張率 W 拉到一百萬、圈數縮至 0.26 圈，管子展開成「蛤蜊」殼瓣，尖端留著微小的螺心起點。',
+                target: PRESETS.clam,
+                presetKey: 'clam',
+                duration: 2000,
+                hold: 2900
+            },
+            {
+                tag: '步驟 4 / 5｜公羊角（高 D・1.15 圈）',
+                narration: '提高距軸距離 D = 0.55 並設為 1.15 圈，各圈分開留出空隙，同一條公式化身為「公羊角」！',
+                target: PRESETS.ram,
+                presetKey: 'ram',
+                duration: 1800,
+                hold: 2700
+            },
+            {
+                tag: '步驟 5 / 5｜象牙（W = 150・D = 0.87・0.36 圈）',
+                narration: '最後調至 W = 150、D = 0.87、0.36 圈，便呈現出優雅 130° 弧度與流暢尖端的「象牙」！',
+                target: PRESETS.tusk,
+                presetKey: 'tusk',
+                duration: 1800,
+                hold: 3000
+            }
+        ];
+
+        // -----------------------------
+        // 2. Math & Kappa Solver Helpers
+        // -----------------------------
+        function sliderToW(val) {
+            const t = Math.max(0, Math.min(1, parseFloat(val)));
+            return Math.exp(LOG_W_MIN + t * (LOG_W_MAX - LOG_W_MIN));
+        }
+
+        function wToSlider(W) {
+            const clamped = Math.max(W_MIN, Math.min(W_MAX, W));
+            return (Math.log(clamped) - LOG_W_MIN) / (LOG_W_MAX - LOG_W_MIN);
+        }
+
+        function formatW(W) {
+            if (W >= 10000) return Math.round(W).toLocaleString('en-US');
+            if (W >= 100) return Math.round(W).toString();
+            if (W >= 10) return W.toFixed(1);
+            return W.toFixed(2);
+        }
+
+        function easeInOutCubic(t) {
+            return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        }
+
+        /**
+         * Exact Raup Adjacent-Whorl Contact Ratio:
+         * kappa = ((1 + D) / (1 - D)) * ((W - 1) / (W + 1)) * sqrt(1 + T^2)
+         */
+        function computeKappa(W, D, T) {
+            const termD = (1 + D) / Math.max(1e-6, 1 - D);
+            const termW = (W - 1) / (W + 1);
+            const termT = Math.sqrt(1 + T * T);
+            return termD * termW * termT;
+        }
+
+        /**
+         * Auto-solve the locked variable (D, T, or W) so kappa = 1.00.
+         */
+        function applyPerfectContactConstraint() {
+            state.clampNotice = '';
+            if (!state.perfectContact) return;
+
+            if (state.lockedVar === 'D') {
+                const A = ((state.W - 1) / (state.W + 1)) * Math.sqrt(1 + state.T * state.T);
+                let targetD = (1 - A) / (1 + A);
+                if (targetD < D_MIN) {
+                    targetD = D_MIN;
+                    state.clampNotice = '提示：目前 W、T 組合即使 D = 0.01 仍偏分離，已夾限至 D = 0.01。';
+                } else if (targetD > D_MAX) {
+                    targetD = D_MAX;
+                    state.clampNotice = '提示：所需 D 超過上限，已夾限至 D = 0.95。';
+                }
+                state.D = targetD;
+            } else if (state.lockedVar === 'T') {
+                const B = ((1 + state.D) / (1 - state.D)) * ((state.W - 1) / (state.W + 1));
+                if (B >= 1.0) {
+                    state.T = T_MIN;
+                    state.clampNotice = '提示：目前 W、D 組合無實數解（即使 T = 0 仍分離），已夾限至 T = 0.00。';
+                } else {
+                    let targetT = Math.sqrt(1 / (B * B) - 1);
+                    if (targetT > T_MAX) {
+                        targetT = T_MAX;
+                        state.clampNotice = '提示：所需 T 超過上限，已夾限至 T = 6.00。';
+                    }
+                    state.T = targetT;
+                }
+            } else if (state.lockedVar === 'W') {
+                const C = ((1 + state.D) / (1 - state.D)) * Math.sqrt(1 + state.T * state.T);
+                if (C <= 1.000002) {
+                    state.W = W_MAX;
+                    state.clampNotice = '提示：所需 W 趨近無窮大，已夾限至 W = 1,000,000。';
+                } else {
+                    let targetW = (C + 1) / (C - 1);
+                    if (targetW < W_MIN) {
+                        targetW = W_MIN;
+                        state.clampNotice = '提示：所需 W 低於下限，已夾限至 W = 1.05。';
+                    } else if (targetW > W_MAX) {
+                        targetW = W_MAX;
+                        state.clampNotice = '提示：所需 W 超過上限，已夾限至 W = 1,000,000。';
+                    }
+                    state.W = targetW;
+                }
+            }
+        }
+
+        // -----------------------------
+        // 3. Main 3D Scene (Three.js)
+        // -----------------------------
+        let mainScene, mainCamera, mainRenderer, mainControls;
+        let shellGroup, shellMesh, mouthRingMesh, axisHelperGroup;
+        let apexAnchorMesh, skullSocketGroup, skullLiveInnerRing;
+        let shellMaterial;
+        const clock = new THREE.Clock();
+
+        function initMainScene() {
+            const container = document.getElementById('main-canvas-container');
+            const width = container.clientWidth || window.innerWidth;
+            const height = container.clientHeight || window.innerHeight;
+
+            mainScene = new THREE.Scene();
+
+            mainCamera = new THREE.PerspectiveCamera(42, width / height, 0.05, 120);
+            mainCamera.position.set(1.0, 1.45, 6.4);
+
+            mainRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+            mainRenderer.setSize(width, height);
+            mainRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            mainRenderer.outputEncoding = THREE.sRGBEncoding;
+            mainRenderer.toneMapping = THREE.ACESFilmicToneMapping;
+            mainRenderer.toneMappingExposure = 1.12;
+            container.appendChild(mainRenderer.domElement);
+
+            if (typeof THREE.OrbitControls !== 'undefined') {
+                mainControls = new THREE.OrbitControls(mainCamera, mainRenderer.domElement);
+                mainControls.enableDamping = true;
+                mainControls.dampingFactor = 0.06;
+                mainControls.enablePan = false;
+                mainControls.minDistance = 1.8;
+                mainControls.maxDistance = 15.0;
+                mainControls.autoRotate = state.autoRotate;
+                mainControls.autoRotateSpeed = 0.85;
+            }
+
+            // Scientific Museum Studio Lighting
+            const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 0.80);
+            mainScene.add(hemiLight);
+
+            const keyLight = new THREE.DirectionalLight(0xfff5e4, 1.45);
+            keyLight.position.set(5, 7, 6);
+            mainScene.add(keyLight);
+
+            const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.58);
+            fillLight.position.set(-6, 2, 4);
+            mainScene.add(fillLight);
+
+            const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.15);
+            rimLight.position.set(-3, 5, -7);
+            mainScene.add(rimLight);
+
+            const bottomBounce = new THREE.PointLight(0xf59e0b, 0.32, 16);
+            bottomBounce.position.set(2, -5, 2);
+            mainScene.add(bottomBounce);
+
+            createAmbientParticles();
+
+            shellGroup = new THREE.Group();
+            mainScene.add(shellGroup);
+
+            // Warm ivory / nacreous shell material with X-Ray support
+            shellMaterial = new THREE.MeshStandardMaterial({
+                vertexColors: true,
+                roughness: 0.34,
+                metalness: 0.08,
+                side: THREE.DoubleSide,
+                transparent: false,
+                opacity: 1.0,
+                depthWrite: true
+            });
+
+            // Coiling Axis Visual Helper
+            axisHelperGroup = new THREE.Group();
+            const axisMat = new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.78 });
+            const axisGeom = new THREE.BufferGeometry().setFromPoints([
+                new THREE.Vector3(0, -3.4, 0),
+                new THREE.Vector3(0, 3.4, 0)
+            ]);
+            axisHelperGroup.add(new THREE.Line(axisGeom, axisMat));
+
+            const capGeom = new THREE.RingGeometry(0.05, 0.085, 24);
+            const capMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.65 });
+            const topCap = new THREE.Mesh(capGeom, capMat);
+            topCap.rotation.x = Math.PI / 2;
+            topCap.position.y = 2.8;
+            const botCap = topCap.clone();
+            botCap.position.y = -2.8;
+            axisHelperGroup.add(topCap, botCap);
+            axisHelperGroup.visible = state.showAxis;
+            shellGroup.add(axisHelperGroup);
+
+            // Tubular Mode: Stationary Apex Anchor Dot at theta_min
+            apexAnchorMesh = new THREE.Mesh(
+                new THREE.SphereGeometry(0.055, 16, 16),
+                new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.92 })
+            );
+            shellGroup.add(apexAnchorMesh);
+
+            // Horn Mode: Stationary Skull Socket / Base Anchor Ring at C(0) in XY plane
+            skullSocketGroup = new THREE.Group();
+
+            // Outer adult socket ring (unit radius, scaled to r_0 * normScale)
+            const socketOuterRing = new THREE.Mesh(
+                new THREE.RingGeometry(1.02, 1.18, 64),
+                new THREE.MeshBasicMaterial({ color: 0xf43f5e, side: THREE.DoubleSide, transparent: true, opacity: 0.72 })
+            );
+            const socketDisc = new THREE.Mesh(
+                new THREE.CircleGeometry(1.02, 64),
+                new THREE.MeshBasicMaterial({ color: 0xf43f5e, side: THREE.DoubleSide, transparent: true, opacity: 0.12 })
+            );
+            const crossMat = new THREE.LineBasicMaterial({ color: 0xfda4af, transparent: true, opacity: 0.55 });
+            const crossH = new THREE.Line(
+                new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-1.35, 0, 0), new THREE.Vector3(1.35, 0, 0)]),
+                crossMat
+            );
+            const crossV = new THREE.Line(
+                new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, -1.35, 0), new THREE.Vector3(0, 1.35, 0)]),
+                crossMat
+            );
+            skullSocketGroup.add(socketOuterRing, socketDisc, crossH, crossV);
+
+            // Inner glowing ring that tracks current maturing horn base radius r(theta_cur)
+            skullLiveInnerRing = new THREE.Mesh(
+                new THREE.RingGeometry(0.92, 1.02, 64),
+                new THREE.MeshBasicMaterial({ color: 0xfbbf24, side: THREE.DoubleSide, transparent: true, opacity: 0.92 })
+            );
+            skullSocketGroup.add(skullLiveInnerRing);
+
+            skullSocketGroup.visible = false;
+            mainScene.add(skullSocketGroup);
+
+            rebuildShellMesh();
+        }
+
+        function createAmbientParticles() {
+            const count = 80;
+            const positions = new Float32Array(count * 3);
+            for (let i = 0; i < count; i++) {
+                positions[i * 3] = (Math.random() - 0.5) * 18;
+                positions[i * 3 + 1] = (Math.random() - 0.5) * 14;
+                positions[i * 3 + 2] = (Math.random() - 0.5) * 16;
+            }
+            const geom = new THREE.BufferGeometry();
+            geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            const mat = new THREE.PointsMaterial({
+                color: 0x7dd3fc,
+                size: 0.045,
+                transparent: true,
+                opacity: 0.30
+            });
+            mainScene.add(new THREE.Points(geom, mat));
+        }
+
+        /**
+         * Exact Raup (1966) Geometry Builder (G_2.1)
+         * - theta in [theta_min = -2*PI*N, 0]
+         * - C1 smooth natural apex closure over first 10% of full u in [0, 0.10]
+         * - FROZEN full-adult bounding box & scale during growth animation
+         * - Exact Rigid-Body Horn Extrusion Transform anchoring opening at C(0)
+         */
+        function rebuildShellMesh() {
+            const W = state.W;
+            const D = state.D;
+            const T = state.T;
+            const N = state.N;
+
+            const thetaMin = -2 * Math.PI * N;
+            const thetaMax = 0;
+            const thetaSpan = thetaMax - thetaMin; // 2 * PI * N
+
+            const R_c0 = (1 + D) * 0.5;
+            const r_0 = (1 - D) * 0.5;
+
+            // Core Raup centerline at theta
+            function evalCenter(theta) {
+                const s = Math.pow(W, theta / (2 * Math.PI));
+                const Rc = R_c0 * s;
+                const xc = Rc * Math.cos(theta);
+                const zc = Rc * Math.sin(theta);
+                const yc = T * R_c0 * (1 - s); // Upright spire: y=0 at mouth (theta=0), y>0 toward apex
+                const r = r_0 * s;
+                return { s, Rc, xc, yc, zc, r };
+            }
+
+            // Core Raup surface point at (theta, phi)
+            function evalSurfacePoint(theta, phi) {
+                const c = evalCenter(theta);
+
+                // Parameter u relative to FULL ADULT shell [0, 1] so tip never mutates during growth
+                const uFull = thetaSpan > 1e-6 ? Math.max(0, Math.min(1, (theta - thetaMin) / thetaSpan)) : 1.0;
+
+                // Smooth C1 Natural Apex Tip Closure over first 10% (uFull in [0, 0.10])
+                let taper = 1.0;
+                if (uFull < 0.10) {
+                    const t = uFull / 0.10;
+                    taper = Math.sqrt(Math.sin(t * Math.PI * 0.5));
+                }
+
+                // Subtle organic growth-line ribbing along theta
+                const ribFreq = W > 80 ? 52 : 22;
+                const ribAmp = (W > 80 ? 0.008 : 0.016) * (1 - 0.35 * D);
+                const rib = 1.0 + ribAmp * Math.sin(theta * ribFreq);
+
+                const rEff = c.r * taper * rib;
+                const radial = c.Rc + rEff * Math.cos(phi);
+                const x = radial * Math.cos(theta);
+                const z = radial * Math.sin(theta);
+                const y = c.yc + rEff * Math.sin(phi);
+                return { x, y, z };
+            }
+
+            // Step 1: Compute & FREEZE full-adult bounding box ONCE per (W, D, T, N)
+            const fullKey = `${W.toPrecision(7)}_${D.toFixed(4)}_${T.toFixed(4)}_${N.toFixed(4)}`;
+            if (fullKey !== cachedFullKey) {
+                let minX = Infinity, maxX = -Infinity;
+                let minY = Infinity, maxY = -Infinity;
+                let minZ = Infinity, maxZ = -Infinity;
+
+                const sampleU = 48;
+                const sampleV = 14;
+                for (let i = 0; i <= sampleU; i++) {
+                    const th = thetaMin + (i / sampleU) * thetaSpan;
+                    for (let j = 0; j < sampleV; j++) {
+                        const ph = (j / sampleV) * Math.PI * 2;
+                        const p = evalSurfacePoint(th, ph);
+                        if (p.x < minX) minX = p.x;
+                        if (p.x > maxX) maxX = p.x;
+                        if (p.y < minY) minY = p.y;
+                        if (p.y > maxY) maxY = p.y;
+                        if (p.z < minZ) minZ = p.z;
+                        if (p.z > maxZ) maxZ = p.z;
+                    }
+                }
+
+                const maxSpan = Math.max(maxX - minX, maxY - minY, maxZ - minZ, 0.001);
+                cachedFullTransform = {
+                    centerX: (minX + maxX) * 0.5,
+                    centerY: (minY + maxY) * 0.5,
+                    centerZ: (minZ + maxZ) * 0.5,
+                    normScale: 3.45 / maxSpan
+                };
+                cachedFullKey = fullKey;
+            }
+
+            const { centerX, centerY, centerZ, normScale } = cachedFullTransform;
+
+            // Step 2: Current growth progress p in [0.03, 1.0]
+            const p = Math.max(0.03, Math.min(1.0, state.growth));
+            const thetaCur = thetaMin + p * thetaSpan; // equals 0 at p = 1.0
+
+            // Precompute rigid-body transform parameters for Horn Mode
+            const C_cur = evalCenter(thetaCur);
+            const C_adult = { xc: R_c0, yc: 0, zc: 0 }; // Exact adult opening center at theta = 0
+            const cosCur = Math.cos(thetaCur);
+            const sinCur = Math.sin(thetaCur);
+
+            // Map raw point P to world display coordinates
+            function toWorldPoint(px, py, pz) {
+                let fx = px, fy = py, fz = pz;
+
+                if (state.growthMode === 'horn') {
+                    // 1. Subtract current opening center C(theta_cur)
+                    const dx = px - C_cur.xc;
+                    const dy = py - C_cur.yc;
+                    const dz = pz - C_cur.zc;
+
+                    // 2. Rotate around Y by -theta_cur so (cos(theta_cur), sin(theta_cur)) -> (1, 0)
+                    const rx = dx * cosCur + dz * sinCur;
+                    const ry = dy;
+                    const rz = -dx * sinCur + dz * cosCur;
+
+                    // 3. Add back fixed adult opening center C(0)
+                    fx = rx + C_adult.xc;
+                    fy = ry + C_adult.yc;
+                    fz = rz + C_adult.zc;
+                }
+
+                // 4. Apply FROZEN adult normalization
+                return {
+                    x: (fx - centerX) * normScale,
+                    y: (fy - centerY) * normScale,
+                    z: (fz - centerZ) * normScale
+                };
+            }
+
+            // Step 3: Position Coiling Axis, Apex Anchor, and Stationary Skull Socket
+            if (state.growthMode === 'horn') {
+                // Transform the coiling axis point (0, 0, 0) with the same horn rigid transform
+                const axisW = toWorldPoint(0, 0, 0);
+                axisHelperGroup.position.set(axisW.x, 0, axisW.z);
+                apexAnchorMesh.visible = false;
+
+                // Stationary Skull Socket anchored at C(0) in world space (XY plane)
+                const socketPos = {
+                    x: (C_adult.xc - centerX) * normScale,
+                    y: (C_adult.yc - centerY) * normScale,
+                    z: (C_adult.zc - centerZ) * normScale
+                };
+                const adultRadiusW = Math.max(0.06, r_0 * normScale);
+                const curRatio = Math.max(0.05, C_cur.r / Math.max(1e-6, r_0));
+
+                skullSocketGroup.position.set(socketPos.x, socketPos.y, socketPos.z);
+                skullSocketGroup.scale.set(adultRadiusW, adultRadiusW, 1);
+                skullLiveInnerRing.scale.set(curRatio, curRatio, 1);
+                skullSocketGroup.visible = state.showMouth;
+            } else {
+                axisHelperGroup.position.set(-centerX * normScale, 0, -centerZ * normScale);
+                skullSocketGroup.visible = false;
+
+                // Stationary Apex Anchor dot at theta_min
+                const apexC = evalCenter(thetaMin);
+                const apexW = toWorldPoint(apexC.xc, apexC.yc, apexC.zc);
+                apexAnchorMesh.position.set(apexW.x, apexW.y, apexW.z);
+                apexAnchorMesh.visible = (p < 0.995) || state.showAxis;
+            }
+
+            // Step 4: Build BufferGeometry
+            const uSteps = Math.max(110, Math.min(280, Math.round(N * 50 + 95)));
+            const vSteps = 44;
+
+            const vertCount = (uSteps + 1) * (vSteps + 1);
+            const positions = new Float32Array(vertCount * 3);
+            const colors = new Float32Array(vertCount * 3);
+            const indices = [];
+
+            const kappa = computeKappa(W, D, T);
+            const isSevereInvalid = (N >= 1.0 && kappa < 0.55);
+            const isHornOrTusk = (D >= 0.48 && T <= 2.2);
+
+            const colBase = new THREE.Color(
+                isSevereInvalid ? 0xfda4af : (isHornOrTusk ? 0xede2cf : 0xf5ead6)
+            );
+            const colStripe = new THREE.Color(
+                isSevereInvalid ? 0xe11d48 : (isHornOrTusk ? 0x9c7c5c : 0xc67c4e)
+            );
+            const colApex = new THREE.Color(
+                isSevereInvalid ? 0x881337 : (isHornOrTusk ? 0x6b533e : 0x8d5b3c)
+            );
+            const tmpColor = new THREE.Color();
+
+            const mouthRingPoints = [];
+
+            let ptr = 0;
+            for (let i = 0; i <= uSteps; i++) {
+                const u = i / uSteps;
+                // Slightly denser sampling near apex when W is very large
+                const uMapped = W > 80 ? Math.pow(u, 0.88) : u;
+                const theta = thetaMin + uMapped * (thetaCur - thetaMin);
+
+                const bandWave = 0.5 + 0.5 * Math.sin(theta * (W > 80 ? 44 : 16));
+                const subtleStripe = Math.pow(bandWave, 2.8);
+
+                for (let j = 0; j <= vSteps; j++) {
+                    const v = j / vSteps;
+                    const phi = v * Math.PI * 2;
+                    const raw = evalSurfacePoint(theta, phi);
+                    const wp = toWorldPoint(raw.x, raw.y, raw.z);
+
+                    positions[ptr] = wp.x;
+                    positions[ptr + 1] = wp.y;
+                    positions[ptr + 2] = wp.z;
+
+                    if (i === uSteps && j < vSteps) {
+                        mouthRingPoints.push(new THREE.Vector3(wp.x, wp.y, wp.z));
+                    }
+
+                    const spiralBand = 0.5 + 0.5 * Math.sin(phi * 3.0 + 0.7);
+                    const apexBlend = Math.pow(1.0 - u, 1.65) * 0.48;
+
+                    tmpColor.copy(colBase);
+                    tmpColor.lerp(colStripe, subtleStripe * 0.25 + spiralBand * 0.13);
+                    tmpColor.lerp(colApex, apexBlend);
+
+                    if (u > 0.94 && !isSevereInvalid) {
+                        tmpColor.lerp(new THREE.Color(0xfffbeb), ((u - 0.94) / 0.06) * 0.22);
+                    }
+
+                    colors[ptr] = tmpColor.r;
+                    colors[ptr + 1] = tmpColor.g;
+                    colors[ptr + 2] = tmpColor.b;
+
+                    ptr += 3;
+                }
+            }
+
+            for (let i = 0; i < uSteps; i++) {
+                for (let j = 0; j < vSteps; j++) {
+                    const aIdx = i * (vSteps + 1) + j;
+                    const bIdx = (i + 1) * (vSteps + 1) + j;
+                    const cIdx = (i + 1) * (vSteps + 1) + (j + 1);
+                    const dIdx = i * (vSteps + 1) + (j + 1);
+                    indices.push(aIdx, bIdx, dIdx);
+                    indices.push(bIdx, cIdx, dIdx);
+                }
+            }
+
+            const geometry = new THREE.BufferGeometry();
+            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+            geometry.setIndex(indices);
+            geometry.computeVertexNormals();
+
+            if (shellMesh) {
+                shellGroup.remove(shellMesh);
+                shellMesh.geometry.dispose();
+            }
+            shellMesh = new THREE.Mesh(geometry, shellMaterial);
+            shellGroup.add(shellMesh);
+
+            // Active Growing Mouth Highlight Ring (shown in Tubular mode)
+            if (mouthRingMesh) {
+                shellGroup.remove(mouthRingMesh);
+                mouthRingMesh.geometry.dispose();
+                mouthRingMesh.material.dispose();
+            }
+            if (mouthRingPoints.length > 3 && state.growthMode === 'tubular') {
+                const curve = new THREE.CatmullRomCurve3(mouthRingPoints, true);
+                const ringColor = isSevereInvalid ? 0xfb7185 : 0x38bdf8;
+                const tubeGeom = new THREE.TubeGeometry(curve, 64, 0.022, 8, true);
+                const tubeMat = new THREE.MeshBasicMaterial({
+                    color: ringColor,
+                    transparent: true,
+                    opacity: 0.9
+                });
+                mouthRingMesh = new THREE.Mesh(tubeGeom, tubeMat);
+                mouthRingMesh.visible = state.showMouth;
+                shellGroup.add(mouthRingMesh);
+            } else {
+                mouthRingMesh = null;
+            }
+        }
+
+        // -----------------------------
+        // 4. Kappa Check & Morphospace Classification
+        // -----------------------------
+        function updateKappaCardUI() {
+            const kappa = computeKappa(state.W, state.D, state.T);
+            const N = state.N;
+
+            const card = document.getElementById('kappa-card');
+            const valEl = document.getElementById('kappa-val');
+            const titleEl = document.getElementById('kappa-status-title');
+            const descEl = document.getElementById('kappa-status-desc');
+
+            valEl.textContent = kappa > 99 ? 'κ > 99' : `κ = ${kappa.toFixed(2)}`;
+
+            if (N < 1.0) {
+                card.className = 'rounded-xl p-3 border transition-colors bg-slate-800/70 border-slate-600/60 space-y-1.5';
+                valEl.className = 'font-mono-num text-xs font-bold px-2 py-0.5 rounded-md bg-slate-900/80 text-slate-200 border border-slate-700';
+                titleEl.className = 'text-xs font-bold text-slate-200';
+                titleEl.textContent = '⚪ 單圈展開（無相鄰圈接觸）';
+                descEl.textContent = `目前圈數 N = ${N.toFixed(2)} 圈（< 1.0），尚未繞滿一圈，無跨圈重疊（如蛤蜊、象牙）。`;
+                return;
+            }
+
+            if (kappa < 0.55) {
+                card.className = 'rounded-xl p-3 border transition-colors bg-rose-500/15 border-rose-500/55 space-y-1.5';
+                valEl.className = 'font-mono-num text-xs font-bold px-2 py-0.5 rounded-md bg-rose-950/90 text-rose-200 border border-rose-500/50';
+                titleEl.className = 'text-xs font-bold text-rose-300';
+                titleEl.textContent = '🔴 嚴重自交侵入（幾何無效／自然界不存在）';
+                descEl.textContent = '外圈嚴重侵入內圈量體，居住腔室塌縮，生物無法存活。可開「X 光透視」觀察內部自交！';
+            } else if (kappa < 0.95) {
+                card.className = 'rounded-xl p-3 border transition-colors bg-amber-500/12 border-amber-400/45 space-y-1.5';
+                valEl.className = 'font-mono-num text-xs font-bold px-2 py-0.5 rounded-md bg-amber-950/80 text-amber-200 border border-amber-500/40';
+                titleEl.className = 'text-xs font-bold text-amber-200';
+                titleEl.textContent = '🟡 緊密重疊（包捲型，如鸚鵡螺／海螺）';
+                descEl.textContent = '相鄰兩圈適度包捲，借用內圈外壁作新內壁，節省碳酸鈣且結構極為堅固。';
+            } else if (kappa <= 1.08) {
+                card.className = 'rounded-xl p-3 border transition-colors bg-emerald-500/14 border-emerald-400/50 space-y-1.5';
+                valEl.className = 'font-mono-num text-xs font-bold px-2 py-0.5 rounded-md bg-emerald-950/80 text-emerald-200 border border-emerald-500/40';
+                titleEl.className = 'text-xs font-bold text-emerald-200';
+                titleEl.textContent = '🟢 完美接合（外圈與內圈相切，結構最省料）';
+                descEl.textContent = '外圈精準貼合在內圈表面，完全無空隙也無體積侵入，達到理想相切狀態。';
+            } else {
+                card.className = 'rounded-xl p-3 border transition-colors bg-sky-500/12 border-sky-400/45 space-y-1.5';
+                valEl.className = 'font-mono-num text-xs font-bold px-2 py-0.5 rounded-md bg-sky-950/80 text-sky-200 border border-sky-500/40';
+                titleEl.className = 'text-xs font-bold text-sky-200';
+                titleEl.textContent = '🔵 分離盤繞（開放螺旋，如公羊角）';
+                descEl.textContent = '各圈彼此分開留有空隙；貝類因抗壓差而極少見，但在公羊角等防禦結構中很常見。';
+            }
+        }
+
+        function classifyMorphospace(W, D, T, N) {
+            const kappa = computeKappa(W, D, T);
+
+            if (N >= 1.0 && kappa < 0.55) {
+                return {
+                    title: '幾何無效區｜嚴重自交侵入',
+                    desc: '外圈過度侵入內圈導致腔室塌縮，自然界中不存在此類貝殼。',
+                    badgeClass: 'bg-rose-500/20 text-rose-200 border-rose-400/45',
+                    dotClass: 'bg-rose-400'
+                };
+            }
+
+            if (W >= 50 && D <= 0.25 && T <= 0.60) {
+                return {
+                    title: '自然界常見區｜雙殼綱（蛤蜊類）',
+                    desc: '極高擴張率 W 搭配短圈數，展開成保護殼瓣，殼頂保留微小螺心。',
+                    badgeClass: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/45',
+                    dotClass: 'bg-emerald-400'
+                };
+            }
+
+            if (T <= 0.40 && W >= 1.4 && W <= 8.5 && D <= 0.48) {
+                return {
+                    title: '自然界常見區｜頭足綱（鸚鵡螺・菊石）',
+                    desc: 'T 接近 0 的平面螺旋，適度重疊或完美相切，氣室有利於深海浮力調節。',
+                    badgeClass: 'bg-sky-500/20 text-sky-200 border-sky-400/45',
+                    dotClass: 'bg-sky-400'
+                };
+            }
+
+            if (W >= 1.15 && W <= 4.5 && D <= 0.35 && T >= 0.40 && T <= 5.8) {
+                return {
+                    title: '自然界常見區｜腹足綱（海螺・寶塔螺）',
+                    desc: '聚集了絕大多數海螺與蝸牛，緊密堆疊的螺塔兼具高強度與重心穩定。',
+                    badgeClass: 'bg-amber-500/20 text-amber-200 border-amber-400/45',
+                    dotClass: 'bg-amber-400'
+                };
+            }
+
+            if (D >= 0.45 && T <= 2.2) {
+                return {
+                    title: '演化邊緣區｜角與獠牙（非貝類）',
+                    desc: '軟體動物少見高 D 開放螺旋，但哺乳動物的公羊角與象牙落於此區！',
+                    badgeClass: 'bg-purple-500/20 text-purple-200 border-purple-400/45',
+                    dotClass: 'bg-purple-400'
+                };
+            }
+
+            return {
+                title: '空白形態空間（自然界未出現）',
+                desc: '數學上合法，但化石與現存生物中幾乎空白：可能耗能脆弱，或如古爾德所言「還沒輪到」。',
+                badgeClass: 'bg-rose-500/20 text-rose-200 border-rose-400/45',
+                dotClass: 'bg-rose-400'
+            };
+        }
+
+        // -----------------------------
+        // 5. Interactive 3D Raup Morphospace Cube
+        // -----------------------------
+        let cubeScene, cubeCamera, cubeRenderer, cubeControls;
+        let currentMarker, dropLineX, dropLineY, dropLineZ;
+        const CUBE_SIZE = 2.0;
+
+        function paramsToCubePos(W, D, T) {
+            const x = wToSlider(W) * CUBE_SIZE - 1.0;
+            const y = ((D - D_MIN) / (D_MAX - D_MIN)) * CUBE_SIZE - 1.0;
+            const z = ((T - T_MIN) / (T_MAX - T_MIN)) * CUBE_SIZE - 1.0;
+            return new THREE.Vector3(x, y, z);
+        }
+
+        function initCubeScene() {
+            const container = document.getElementById('cube-canvas-container');
+            const width = container.clientWidth || 260;
+            const height = container.clientHeight || 195;
+
+            cubeScene = new THREE.Scene();
+
+            cubeCamera = new THREE.PerspectiveCamera(38, width / height, 0.1, 50);
+            cubeCamera.position.set(2.9, 2.35, 3.15);
+
+            cubeRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            cubeRenderer.setSize(width, height);
+            cubeRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            container.appendChild(cubeRenderer.domElement);
+
+            if (typeof THREE.OrbitControls !== 'undefined') {
+                cubeControls = new THREE.OrbitControls(cubeCamera, cubeRenderer.domElement);
+                cubeControls.enableDamping = true;
+                cubeControls.dampingFactor = 0.08;
+                cubeControls.enablePan = false;
+                cubeControls.enableZoom = false;
+                cubeControls.autoRotate = true;
+                cubeControls.autoRotateSpeed = 0.65;
+            }
+
+            const edges = new THREE.EdgesGeometry(new THREE.BoxGeometry(CUBE_SIZE, CUBE_SIZE, CUBE_SIZE));
+            cubeScene.add(new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x64748b, transparent: true, opacity: 0.45 })));
+
+            const origin = new THREE.Vector3(-1, -1, -1);
+            function addAxisLine(end, colorHex) {
+                const g = new THREE.BufferGeometry().setFromPoints([origin, end]);
+                cubeScene.add(new THREE.Line(g, new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: 0.9 })));
+            }
+            addAxisLine(new THREE.Vector3(1.15, -1, -1), 0x38bdf8); // X: log W
+            addAxisLine(new THREE.Vector3(-1, 1.15, -1), 0x34d399); // Y: D
+            addAxisLine(new THREE.Vector3(-1, -1, 1.15), 0xfbbf24); // Z: T
+
+            // Occupied Evolutionary Clusters
+            addCladeCloud(160, 0xfbbf24, () => {
+                // 腹足綱 (海螺)
+                const W = Math.exp(Math.log(1.22) + Math.random() * (Math.log(3.2) - Math.log(1.22)));
+                const D = 0.02 + Math.pow(Math.random(), 1.7) * 0.26;
+                const T = 0.55 + Math.random() * 4.5;
+                return paramsToCubePos(W, D, T);
+            });
+
+            addCladeCloud(110, 0x38bdf8, () => {
+                // 頭足綱 (鸚鵡螺・菊石)
+                const W = Math.exp(Math.log(1.6) + Math.random() * (Math.log(4.8) - Math.log(1.6)));
+                const D = 0.08 + Math.random() * 0.36;
+                const T = Math.random() * 0.22;
+                return paramsToCubePos(W, D, T);
+            });
+
+            addCladeCloud(110, 0x34d399, () => {
+                // 雙殼綱 (蛤蜊)
+                const W = Math.exp(Math.log(80) + Math.random() * (Math.log(1000000) - Math.log(80)));
+                const D = 0.01 + Math.pow(Math.random(), 2.0) * 0.16;
+                const T = Math.random() * 0.25;
+                return paramsToCubePos(W, D, T);
+            });
+
+            // Glowing Current Coordinate Marker
+            const markerGroup = new THREE.Group();
+            const coreSphere = new THREE.Mesh(
+                new THREE.SphereGeometry(0.085, 20, 20),
+                new THREE.MeshBasicMaterial({ color: 0xffffff })
+            );
+            const haloSphere = new THREE.Mesh(
+                new THREE.SphereGeometry(0.16, 20, 20),
+                new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.40 })
+            );
+            markerGroup.add(coreSphere, haloSphere);
+            currentMarker = markerGroup;
+            cubeScene.add(currentMarker);
+
+            const dropMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.32 });
+            dropLineX = new THREE.Line(new THREE.BufferGeometry(), dropMat);
+            dropLineY = new THREE.Line(new THREE.BufferGeometry(), dropMat);
+            dropLineZ = new THREE.Line(new THREE.BufferGeometry(), dropMat);
+            cubeScene.add(dropLineX, dropLineY, dropLineZ);
+
+            updateCubeMarker();
+        }
+
+        function addCladeCloud(count, colorHex, sampleFn) {
+            const positions = new Float32Array(count * 3);
+            for (let i = 0; i < count; i++) {
+                const p = sampleFn();
+                positions[i * 3] = p.x;
+                positions[i * 3 + 1] = p.y;
+                positions[i * 3 + 2] = p.z;
+            }
+            const geom = new THREE.BufferGeometry();
+            geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            const mat = new THREE.PointsMaterial({ color: colorHex, size: 0.085, transparent: true, opacity: 0.65 });
+            cubeScene.add(new THREE.Points(geom, mat));
+        }
+
+        function updateCubeMarker() {
+            if (!currentMarker) return;
+            const pos = paramsToCubePos(state.W, state.D, state.T);
+            currentMarker.position.copy(pos);
+
+            dropLineX.geometry.dispose();
+            dropLineX.geometry = new THREE.BufferGeometry().setFromPoints([pos, new THREE.Vector3(-1, pos.y, pos.z)]);
+            dropLineY.geometry.dispose();
+            dropLineY.geometry = new THREE.BufferGeometry().setFromPoints([pos, new THREE.Vector3(pos.x, -1, pos.z)]);
+            dropLineZ.geometry.dispose();
+            dropLineZ.geometry = new THREE.BufferGeometry().setFromPoints([pos, new THREE.Vector3(pos.x, pos.y, -1)]);
+
+            const info = classifyMorphospace(state.W, state.D, state.T, state.N);
+            const badge = document.getElementById('region-badge');
+            const dot = document.getElementById('region-dot');
+            const title = document.getElementById('region-title');
+            const desc = document.getElementById('region-desc');
+
+            badge.className = `inline-flex items-center gap-1.5 text-[11px] font-bold px-2 py-0.5 rounded-full border ${info.badgeClass}`;
+            dot.className = `w-1.5 h-1.5 rounded-full ${info.dotClass}`;
+            title.textContent = info.title;
+            desc.textContent = info.desc;
+        }
+
+        function resizeCubeCanvas() {
+            if (!cubeRenderer || !cubeCamera) return;
+            const container = document.getElementById('cube-canvas-container');
+            const w = container.clientWidth;
+            const h = container.clientHeight;
+            if (w > 0 && h > 0) {
+                cubeCamera.aspect = w / h;
+                cubeCamera.updateProjectionMatrix();
+                cubeRenderer.setSize(w, h);
+            }
+        }
+
+        // -----------------------------
+        // 6. UI Sync & Smooth Morphing
+        // -----------------------------
+        function updateLockUI() {
+            const isOn = state.perfectContact;
+            const switchBtn = document.getElementById('toggle-perfect-contact');
+            const knob = document.getElementById('perfect-knob');
+            const selectorRow = document.getElementById('lock-selector-row');
+            const noticeEl = document.getElementById('lock-clamp-notice');
+
+            switchBtn.setAttribute('aria-checked', String(isOn));
+            switchBtn.classList.toggle('bg-emerald-500', isOn);
+            switchBtn.classList.toggle('bg-slate-700', !isOn);
+            knob.classList.toggle('translate-x-5', isOn);
+            knob.classList.toggle('translate-x-0.5', !isOn);
+            selectorRow.classList.toggle('hidden', !isOn);
+
+            const sliders = {
+                W: document.getElementById('slider-w'),
+                D: document.getElementById('slider-d'),
+                T: document.getElementById('slider-t')
+            };
+            ['W', 'D', 'T'].forEach(v => {
+                const locked = isOn && state.lockedVar === v;
+                sliders[v].disabled = locked;
+                document.getElementById(`lock-icon-${v}`).classList.toggle('hidden', !locked);
+            });
+
+            document.querySelectorAll('.lock-var-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.lock === state.lockedVar);
+            });
+
+            if (isOn && state.clampNotice) {
+                noticeEl.textContent = state.clampNotice;
+                noticeEl.classList.remove('hidden');
+            } else {
+                noticeEl.classList.add('hidden');
+            }
+        }
+
+        function syncSlidersFromState() {
+            document.getElementById('slider-w').value = wToSlider(state.W);
+            document.getElementById('val-w').textContent = formatW(state.W);
+
+            document.getElementById('slider-d').value = state.D;
+            document.getElementById('val-d').textContent = state.D.toFixed(2);
+
+            document.getElementById('slider-t').value = state.T;
+            document.getElementById('val-t').textContent = state.T.toFixed(2);
+
+            document.getElementById('slider-n').value = state.N;
+            document.getElementById('val-n').textContent = `${state.N.toFixed(2)} 圈`;
+
+            const pct = Math.round(state.growth * 100);
+            document.getElementById('slider-growth').value = pct;
+            document.getElementById('val-growth').textContent = `${pct}%`;
+
+            updateKappaCardUI();
+            updateLockUI();
+        }
+
+        function setGrowthMode(mode) {
+            state.growthMode = mode;
+            document.getElementById('btn-mode-tubular').classList.toggle('active', mode === 'tubular');
+            document.getElementById('btn-mode-horn').classList.toggle('active', mode === 'horn');
+            document.getElementById('horn-anchor-banner').classList.toggle('hidden', mode !== 'horn');
+
+            const hint = document.getElementById('growth-mode-hint');
+            if (mode === 'horn') {
+                hint.textContent = '角／牙模式：開口基座 100% 固定於紅色頭骨基座環，生長時由細尖端最先探出並一路往外推出捲曲！';
+            } else {
+                hint.textContent = '貝殼模式：最小尖端固定於空間中不動，新物質只從發光開口處（MOUTH）往外旋轉延伸。';
+            }
+            rebuildShellMesh();
+        }
+
+        function setActivePresetUI(presetKey) {
+            state.activePreset = presetKey;
+            document.querySelectorAll('.preset-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.preset === presetKey);
+            });
+        }
+
+        function startMorphTo(target, durationMs = 1100, presetKey = null, switchMode = true) {
+            if (state.perfectContact) {
+                state.perfectContact = false;
+                state.clampNotice = '';
+                updateLockUI();
+            }
+
+            if (switchMode && target.growthMode && target.growthMode !== state.growthMode) {
+                setGrowthMode(target.growthMode);
+            }
+
+            morphAnim = {
+                startTime: performance.now(),
+                duration: durationMs,
+                from: {
+                    logW: Math.log(state.W),
+                    D: state.D,
+                    T: state.T,
+                    N: state.N,
+                    growth: state.growth
+                },
+                to: {
+                    logW: Math.log(target.W),
+                    D: target.D,
+                    T: target.T,
+                    N: target.N,
+                    growth: 1.0
+                }
+            };
+
+            if (presetKey !== null) setActivePresetUI(presetKey);
+        }
+
+        // -----------------------------
+        // 7. Continuous Morph Demo Tour
+        // -----------------------------
+        function startTour() {
+            if (tourActive) {
+                stopTour();
+                return;
+            }
+            tourActive = true;
+            tourStepIndex = 0;
+            state.isPlayingGrowth = false;
+            updateGrowthPlayBtn();
+
+            document.getElementById('tour-icon').textContent = '⏹';
+            document.getElementById('tour-label').textContent = '停止演示';
+            document.getElementById('tour-banner').classList.remove('hidden');
+
+            runTourStep();
+        }
+
+        function runTourStep() {
+            if (!tourActive) return;
+            const step = TOUR_STEPS[tourStepIndex];
+            document.getElementById('tour-step-tag').textContent = step.tag;
+            document.getElementById('tour-narration').textContent = step.narration;
+
+            startMorphTo(step.target, step.duration, step.presetKey, true);
+
+            tourTimer = setTimeout(() => {
+                if (!tourActive) return;
+                tourStepIndex++;
+                if (tourStepIndex >= TOUR_STEPS.length) {
+                    stopTour();
+                } else {
+                    runTourStep();
+                }
+            }, step.duration + step.hold);
+        }
+
+        function stopTour() {
+            tourActive = false;
+            if (tourTimer) {
+                clearTimeout(tourTimer);
+                tourTimer = null;
+            }
+            document.getElementById('tour-icon').textContent = '▶';
+            document.getElementById('tour-label').textContent = '連續變形演示';
+            document.getElementById('tour-banner').classList.add('hidden');
+        }
+
+        // -----------------------------
+        // 8. Event Listeners
+        // -----------------------------
+        function updateGrowthPlayBtn() {
+            document.getElementById('btn-play-growth').textContent = state.isPlayingGrowth ? '⏸' : '▶';
+        }
+
+        function updateXRayMaterial() {
+            if (!shellMaterial) return;
+            shellMaterial.transparent = state.xray;
+            shellMaterial.opacity = state.xray ? 0.36 : 1.0;
+            shellMaterial.depthWrite = !state.xray;
+            shellMaterial.needsUpdate = true;
+        }
+
+        function setPanelOpen(open) {
+            state.panelOpen = open;
+            const panel = document.getElementById('control-panel');
+            const label = document.getElementById('toggle-controls-label');
+            panel.classList.toggle('panel-hidden', !open);
+            label.textContent = open ? '收合面板' : '展開面板';
+        }
+
+        function bindUIEvents() {
+            // Default panel closed on small mobile screens for unobstructed 3D view
+            if (window.innerWidth < 1024) {
+                setPanelOpen(false);
+            }
+
+            const sliderW = document.getElementById('slider-w');
+            const sliderD = document.getElementById('slider-d');
+            const sliderT = document.getElementById('slider-t');
+            const sliderN = document.getElementById('slider-n');
+            const sliderGrowth = document.getElementById('slider-growth');
+
+            function onManualParamInput() {
+                if (tourActive) stopTour();
+                morphAnim = null;
+                setActivePresetUI(null);
+                if (state.perfectContact) {
+                    applyPerfectContactConstraint();
+                }
+                syncSlidersFromState();
+                rebuildShellMesh();
+                updateCubeMarker();
+            }
+
+            sliderW.addEventListener('input', (e) => {
+                state.W = sliderToW(e.target.value);
+                onManualParamInput();
+            });
+
+            sliderD.addEventListener('input', (e) => {
+                state.D = parseFloat(e.target.value);
+                onManualParamInput();
+            });
+
+            sliderT.addEventListener('input', (e) => {
+                state.T = parseFloat(e.target.value);
+                onManualParamInput();
+            });
+
+            sliderN.addEventListener('input', (e) => {
+                state.N = parseFloat(e.target.value);
+                onManualParamInput();
+            });
+
+            // Perfect Contact Mode Toggle
+            document.getElementById('toggle-perfect-contact').addEventListener('click', () => {
+                if (tourActive) stopTour();
+                morphAnim = null;
+                state.perfectContact = !state.perfectContact;
+                if (state.perfectContact) {
+                    applyPerfectContactConstraint();
+                    setActivePresetUI(null);
+                } else {
+                    state.clampNotice = '';
+                }
+                syncSlidersFromState();
+                rebuildShellMesh();
+                updateCubeMarker();
+            });
+
+            // Lock Variable Selector
+            document.querySelectorAll('.lock-var-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.lockedVar = btn.dataset.lock;
+                    if (state.perfectContact) {
+                        applyPerfectContactConstraint();
+                        syncSlidersFromState();
+                        rebuildShellMesh();
+                        updateCubeMarker();
+                    } else {
+                        updateLockUI();
+                    }
+                });
+            });
+
+            // Biological Presets
+            document.querySelectorAll('.preset-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (tourActive) stopTour();
+                    const key = btn.dataset.preset;
+                    const preset = PRESETS[key];
+                    if (preset) {
+                        state.isPlayingGrowth = false;
+                        updateGrowthPlayBtn();
+                        startMorphTo(preset, 1050, key, true);
+                    }
+                });
+            });
+
+            // Dual Growth Mode Tabs
+            document.getElementById('btn-mode-tubular').addEventListener('click', () => setGrowthMode('tubular'));
+            document.getElementById('btn-mode-horn').addEventListener('click', () => setGrowthMode('horn'));
+
+            // Speed Control Buttons
+            document.querySelectorAll('.speed-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.growthSpeed = parseFloat(btn.dataset.speed);
+                    document.querySelectorAll('.speed-btn').forEach(b => b.classList.toggle('active', b === btn));
+                });
+            });
+
+            // Growth Scrub Slider & Play Button
+            sliderGrowth.addEventListener('input', (e) => {
+                state.isPlayingGrowth = false;
+                updateGrowthPlayBtn();
+                state.growth = parseFloat(e.target.value) / 100;
+                document.getElementById('val-growth').textContent = `${Math.round(state.growth * 100)}%`;
+                rebuildShellMesh();
+            });
+
+            document.getElementById('btn-play-growth').addEventListener('click', () => {
+                if (tourActive) stopTour();
+                if (!state.isPlayingGrowth && state.growth >= 0.99) {
+                    state.growth = 0.03;
+                }
+                state.isPlayingGrowth = !state.isPlayingGrowth;
+                updateGrowthPlayBtn();
+            });
+
+            // Continuous Tour
+            document.getElementById('btn-tour').addEventListener('click', startTour);
+
+            // Visual Toggles
+            document.getElementById('toggle-xray').addEventListener('click', (e) => {
+                state.xray = !state.xray;
+                e.currentTarget.classList.toggle('active', state.xray);
+                updateXRayMaterial();
+            });
+
+            document.getElementById('toggle-mouth').addEventListener('click', (e) => {
+                state.showMouth = !state.showMouth;
+                e.currentTarget.classList.toggle('active', state.showMouth);
+                if (mouthRingMesh) mouthRingMesh.visible = state.showMouth;
+                if (skullSocketGroup) skullSocketGroup.visible = state.showMouth && state.growthMode === 'horn';
+            });
+
+            document.getElementById('toggle-axis').addEventListener('click', (e) => {
+                state.showAxis = !state.showAxis;
+                e.currentTarget.classList.toggle('active', state.showAxis);
+                if (axisHelperGroup) axisHelperGroup.visible = state.showAxis;
+                rebuildShellMesh();
+            });
+
+            document.getElementById('toggle-autorotate').addEventListener('click', (e) => {
+                state.autoRotate = !state.autoRotate;
+                e.currentTarget.classList.toggle('active', state.autoRotate);
+                if (mainControls) mainControls.autoRotate = state.autoRotate;
+            });
+
+            // Panel Toggle (Desktop & Mobile)
+            document.getElementById('btn-toggle-controls').addEventListener('click', () => {
+                setPanelOpen(!state.panelOpen);
+            });
+            document.getElementById('btn-close-controls').addEventListener('click', () => {
+                setPanelOpen(false);
+            });
+
+            // Morphospace Cube Expand / Collapse
+            const cubeWrapper = document.getElementById('cube-wrapper');
+            const cubeBody = document.getElementById('cube-body');
+            const backdrop = document.getElementById('modal-backdrop');
+            let cubeExpanded = false;
+            let cubeCollapsed = false;
+
+            function setCubeExpanded(expand) {
+                cubeExpanded = expand;
+                cubeWrapper.classList.toggle('expanded', expand);
+                backdrop.classList.toggle('hidden', !expand && document.getElementById('story-modal').classList.contains('hidden'));
+                document.getElementById('btn-expand-cube').textContent = expand ? '✕' : '⤢';
+                if (expand && cubeCollapsed) {
+                    cubeCollapsed = false;
+                    cubeBody.classList.remove('hidden');
+                    document.getElementById('btn-collapse-cube').textContent = '▾';
+                }
+                setTimeout(resizeCubeCanvas, 320);
+            }
+
+            document.getElementById('btn-expand-cube').addEventListener('click', () => setCubeExpanded(!cubeExpanded));
+            document.getElementById('btn-collapse-cube').addEventListener('click', () => {
+                if (cubeExpanded) {
+                    setCubeExpanded(false);
+                    return;
+                }
+                cubeCollapsed = !cubeCollapsed;
+                cubeBody.classList.toggle('hidden', cubeCollapsed);
+                document.getElementById('btn-collapse-cube').textContent = cubeCollapsed ? '▴' : '▾';
+                if (!cubeCollapsed) setTimeout(resizeCubeCanvas, 50);
+            });
+
+            // Science Story Modal
+            const storyModal = document.getElementById('story-modal');
+            function openStoryModal() {
+                if (cubeExpanded) setCubeExpanded(false);
+                storyModal.classList.remove('hidden');
+                backdrop.classList.remove('hidden');
+            }
+            function closeStoryModal() {
+                storyModal.classList.add('hidden');
+                if (!cubeExpanded) backdrop.classList.add('hidden');
+            }
+
+            document.getElementById('btn-story').addEventListener('click', openStoryModal);
+            document.getElementById('btn-close-story').addEventListener('click', closeStoryModal);
+            document.getElementById('btn-close-story-bottom').addEventListener('click', closeStoryModal);
+
+            backdrop.addEventListener('click', () => {
+                if (cubeExpanded) setCubeExpanded(false);
+                closeStoryModal();
+            });
+
+            // Resize Handler
+            window.addEventListener('resize', () => {
+                const container = document.getElementById('main-canvas-container');
+                const w = container.clientWidth || window.innerWidth;
+                const h = container.clientHeight || window.innerHeight;
+                if (mainCamera && mainRenderer) {
+                    mainCamera.aspect = w / h;
+                    mainCamera.updateProjectionMatrix();
+                    mainRenderer.setSize(w, h);
+                }
+                resizeCubeCanvas();
+            });
+        }
+
+        // -----------------------------
+        // 9. Animation Loop
+        // -----------------------------
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const dt = Math.min(clock.getDelta(), 0.05);
+            const now = performance.now();
+
+            // 1. Smooth Morphing
+            if (morphAnim) {
+                const elapsed = now - morphAnim.startTime;
+                const rawT = Math.min(1, elapsed / morphAnim.duration);
+                const t = easeInOutCubic(rawT);
+
+                const curLogW = morphAnim.from.logW + (morphAnim.to.logW - morphAnim.from.logW) * t;
+                state.W = Math.exp(curLogW);
+                state.D = morphAnim.from.D + (morphAnim.to.D - morphAnim.from.D) * t;
+                state.T = morphAnim.from.T + (morphAnim.to.T - morphAnim.from.T) * t;
+                state.N = morphAnim.from.N + (morphAnim.to.N - morphAnim.from.N) * t;
+                state.growth = morphAnim.from.growth + (morphAnim.to.growth - morphAnim.from.growth) * t;
+
+                syncSlidersFromState();
+                rebuildShellMesh();
+                updateCubeMarker();
+
+                if (rawT >= 1) morphAnim = null;
+            }
+
+            // 2. Growth Playback
+            if (state.isPlayingGrowth) {
+                state.growth += dt * 0.24 * state.growthSpeed;
+                if (state.growth >= 1.0) {
+                    state.growth = 1.0;
+                    state.isPlayingGrowth = false;
+                    updateGrowthPlayBtn();
+                }
+                const pct = Math.round(state.growth * 100);
+                document.getElementById('slider-growth').value = pct;
+                document.getElementById('val-growth').textContent = `${pct}%`;
+                rebuildShellMesh();
+            }
+
+            // 3. Subtle Glow Pulses
+            if (mouthRingMesh && mouthRingMesh.visible) {
+                mouthRingMesh.material.opacity = 0.65 + 0.32 * Math.sin(now * 0.0048);
+            }
+            if (currentMarker) {
+                const pulse = 1.0 + 0.16 * Math.sin(now * 0.005);
+                currentMarker.children[1].scale.set(pulse, pulse, pulse);
+            }
+
+            // 4. Render Scenes
+            if (mainControls) mainControls.update();
+            if (mainRenderer && mainScene && mainCamera) {
+                mainRenderer.render(mainScene, mainCamera);
+            }
+
+            if (cubeControls) cubeControls.update();
+            if (cubeRenderer && cubeScene && cubeCamera) {
+                cubeRenderer.render(cubeScene, cubeCamera);
+            }
+        }
+
+        // -----------------------------
+        // 10. Boot on Window Load
+        // -----------------------------
+        window.onload = function () {
+            try {
+                initMainScene();
+                initCubeScene();
+                bindUIEvents();
+                syncSlidersFromState();
+                animate();
+            } catch (err) {
+                console.error('Initialization error:', err);
+            }
+        };
+    </script>
+</body>
+</html>
